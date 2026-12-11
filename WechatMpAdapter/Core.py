@@ -2,6 +2,7 @@ import asyncio
 import contextvars
 import hashlib
 import io
+import logging
 import os
 import re
 import struct
@@ -17,7 +18,7 @@ from ErisPulse.Core.Bases.adapter import BaseAdapter
 from ErisPulse.Core.Bases import BotAccountConfig
 from ErisPulse.Core.Event import register_event_mixin, unregister_platform_event_methods
 
-__version__ = "4.3.5"
+__version__ = "4.3.6"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
@@ -69,7 +70,9 @@ def _detect_media_extension(file_bytes: bytes) -> Optional[str]:
 
         kind = filetype.guess(file_bytes)
         return kind.extension if kind else None
-    except Exception:
+    except Exception as e:
+        # filetype 不可用或探测失败时返回 None（软降级），不打印文件字节
+        logging.getLogger(__name__).debug(f"媒体扩展名探测失败(返回 None): {e}")
         return None
 
 
@@ -535,7 +538,9 @@ class WechatMpAdapter(BaseAdapter):
             from importlib.metadata import version as _pkg_version
 
             raw = _pkg_version("ErisPulse")
-        except Exception:
+        except Exception as e:
+            # 框架版本不可读时跳过检测，不阻断加载
+            self._get_logger().debug(f"框架版本检测跳过(版本不可读): {e}")
             return
         try:
             if self._parse_version(raw) < MIN_FRAMEWORK_VERSION:
@@ -544,8 +549,9 @@ class WechatMpAdapter(BaseAdapter):
                     f"{'.'.join(map(str, MIN_FRAMEWORK_VERSION))}，"
                     "部分功能可能不可用，建议升级框架"
                 )
-        except Exception:
-            pass
+        except Exception as e:
+            # 版本号解析失败跳过比较，不阻断加载
+            self._get_logger().debug(f"框架版本检测跳过(解析失败): {raw!r}: {e}")
 
     # ==================== Api DSL（最小集） ====================
 
@@ -1287,14 +1293,15 @@ class WechatMpAdapter(BaseAdapter):
 
     @staticmethod
     def _extract_encrypt(xml_str: str) -> Optional[str]:
-        """从加密的回调 XML 中提取 Encrypt 字段"""
+        """从加密的回调 XML 中提取 Encrypt 字段；XML 非法时返回 None"""
         try:
             root = ET.fromstring(xml_str)
             encrypt_node = root.find("Encrypt")
             if encrypt_node is not None and encrypt_node.text:
                 return encrypt_node.text
-        except ET.ParseError:
-            pass
+        except ET.ParseError as e:
+            # 非法 XML 按明文模式继续处理（软降级），不打印报文内容
+            logging.getLogger(__name__).debug(f"回调 XML 解析失败(按明文模式处理): {e}")
         return None
 
     # ==================== Webhook 路由 ====================
@@ -1309,7 +1316,9 @@ class WechatMpAdapter(BaseAdapter):
                     from fastapi.responses import PlainTextResponse
 
                     return PlainTextResponse("account not found", status_code=404)
-                except Exception:
+                except Exception as e:
+                    # fastapi 不可用时回落纯文本响应（软降级）
+                    self.logger.debug(f"账户 {account_name} PlainTextResponse 不可用(回落纯文本): {e}")
                     return "account not found"
 
             signature = request.query_params.get("signature", "")
@@ -1323,7 +1332,9 @@ class WechatMpAdapter(BaseAdapter):
                     from fastapi.responses import PlainTextResponse
 
                     return PlainTextResponse(content=echostr)
-                except Exception:
+                except Exception as e:
+                    # fastapi 不可用时回落纯文本响应（软降级）
+                    self.logger.debug(f"账户 {account_name} PlainTextResponse 不可用(回落纯文本): {e}")
                     return echostr
 
             self.logger.warning(f"账户 {account_name} 接入验证签名失败")
@@ -1331,7 +1342,9 @@ class WechatMpAdapter(BaseAdapter):
                 from fastapi.responses import PlainTextResponse
 
                 return PlainTextResponse("signature error", status_code=403)
-            except Exception:
+            except Exception as e:
+                # fastapi 不可用时回落纯文本响应（软降级）
+                self.logger.debug(f"账户 {account_name} PlainTextResponse 不可用(回落纯文本): {e}")
                 return "signature error"
 
         return verify_handler
@@ -1434,7 +1447,11 @@ class WechatMpAdapter(BaseAdapter):
                                         content=xml,
                                         media_type="application/xml",
                                     )
-                                except Exception:
+                                except Exception as e:
+                                    # fastapi 不可用时回落 success 文本（软降级），被动回复经客服消息通道补发
+                                    self.logger.debug(
+                                        f"账户 {account_name} 被动回复 Response 不可用(回落 success): {e}"
+                                    )
                                     return "success"
                         except asyncio.TimeoutError:
                             self.logger.warning(f"账户 {account_name} 被动回复超时")
@@ -1602,24 +1619,28 @@ class WechatMpAdapter(BaseAdapter):
         )
 
     async def shutdown(self):
+        """关闭适配器：注销回调路由、下线各账户（清理失败 debug 留痕不阻塞）"""
         self._running = False
 
         for module_id, path in self._registered_routes:
             try:
                 router.unregister_http_route(module_id, path)
-            except Exception:
-                pass
+            except Exception as e:
+                # 关闭期路由注销属 best-effort 清理
+                self.logger.debug(f"注销路由 {path} 失败(忽略): {e}")
         self._registered_routes.clear()
 
         for account_name, account in self.enabled_accounts.items():
             try:
                 await self.emit_meta("disconnect", account.appid)
-            except Exception:
-                pass
+            except Exception as e:
+                # 关闭期 disconnect meta 事件发送失败不阻塞清理
+                self.logger.debug(f"账户 {account_name} 关闭时发送 disconnect meta 失败(忽略): {e}")
 
         try:
             unregister_platform_event_methods("mp")
-        except Exception:
-            pass
+        except Exception as e:
+            # 平台事件方法注销属 best-effort 清理，失败不阻塞关闭
+            self.logger.debug(f"平台事件方法注销失败(忽略): {e}")
 
         self.logger.info("微信公众号适配器已关闭")
