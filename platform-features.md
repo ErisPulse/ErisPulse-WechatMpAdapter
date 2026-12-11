@@ -3,9 +3,9 @@
 ## 基本信息
 - 模块名称: `ErisPulse-WechatMpAdapter`
 - 平台标识: `mp`（别名: `wechat_mp`）
-- 模块版本: 4.3.2
+- 模块版本: 4.3.4
 - 维护者: ErisPulse
-- 最后更新: 2026-11-10
+- 最后更新: 2026-12-11
 - 依赖: `cryptography`
 
 ## v5 范式更新（4.2.0）
@@ -33,7 +33,13 @@
 | 0 | 成功 | — |
 | 34100 | 平台失败 | 微信 API 返回 errcode != 0；**原始 errcode 保留在 `mp_raw`**。token 获取失败同属此码 |
 | 10003 | 参数错误 / 未认证 | 未认证账户（`verified=false`）在非被动回复上下文调用客服消息 |
-| 10002 | 不支持的动作 | `upload_file` / `get_file` / `upload_file_fragmented` / `get_file_fragmented`（含阶段方法）；公众号 API 无对应资源登记与分片接口，框架回退 `sdk.file` 本地后端 |
+| 10004 | 不支持的获取方式 | `get_file` 请求的形态不可得（二进制素材无法提供 `url`、视频素材无法提供 `path`） |
+| 10002 | 不支持的动作 | `upload_file_fragmented` / `get_file_fragmented`（含阶段方法）；公众号 API 无分片接口，框架回退 `sdk.file` 本地后端。通用文件无对应素材类型时 `upload_file` 同样返回此码 |
+
+### 标准文件动作（upload_file / get_file）
+
+- `upload_file`：适配器此前未实现，现支持图片/语音/视频/缩略图素材，经 `media/upload` 登记临时素材并返回 `media_id` 作为 `file_id`；素材类型按 `name` 扩展名推断，可用平台扩展参数 `media_type`（`image`/`voice`/`video`/`thumb`）显式指定。客服消息无通用文件素材类型，通用文件返回 `10002`。临时素材有效期 3 天。
+- `get_file`：`file_id` 为 `media_id`，经 `media/get` 下载；`type=data` 返回字节（视频素材先取其 `video_url` 再下载），`type=url` 仅视频素材可用（返回 `video_url`），二进制素材请求 `url` 或任意素材请求 `path` 返回 `10004`。
 
 ### 账户与多账户
 
