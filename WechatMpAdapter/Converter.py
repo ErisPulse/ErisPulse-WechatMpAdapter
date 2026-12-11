@@ -1,3 +1,4 @@
+import logging
 import time
 import xml.etree.ElementTree as ET
 from typing import Dict, List, Optional
@@ -312,10 +313,12 @@ class WechatMpConverter(BaseConverter):
         """解析 XML 为字典
 
         同时在返回的字典中附加 _raw_xml 保留原始字符串。
+        XML 非法时 debug 留痕并返回 None（不打印报文内容）。
         """
         try:
             root = ET.fromstring(raw_xml)
-        except ET.ParseError:
+        except ET.ParseError as e:
+            logging.getLogger(__name__).debug(f"事件 XML 解析失败(返回 None): {e}")
             return None
 
         result: Dict[str, str] = {}
@@ -326,6 +329,7 @@ class WechatMpConverter(BaseConverter):
 
     @staticmethod
     def _safe_int(value, default: int = 0) -> int:
+        """int 解析；TypeError/ValueError 时返回 default"""
         try:
             return int(value)
         except (TypeError, ValueError):
@@ -333,6 +337,7 @@ class WechatMpConverter(BaseConverter):
 
     @staticmethod
     def _safe_float(value, default: float = 0.0) -> float:
+        """float 解析；TypeError/ValueError 时返回 default"""
         try:
             return float(value)
         except (TypeError, ValueError):
