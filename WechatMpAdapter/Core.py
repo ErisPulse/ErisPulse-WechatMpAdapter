@@ -1448,7 +1448,7 @@ class WechatMpAdapter(BaseAdapter):
                                         media_type="application/xml",
                                     )
                                 except Exception as e:
-                                    # fastapi 不可用时回落 success 文本（软降级），被动回复经客服消息通道补发
+                                    # fastapi 不可用时回落 success 文本（软降级），被动回复 XML 不返回
                                     self.logger.debug(
                                         f"账户 {account_name} 被动回复 Response 不可用(回落 success): {e}"
                                     )
