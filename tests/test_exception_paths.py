@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import logging
+from typing import ClassVar
 
 import pytest
 
@@ -48,7 +49,7 @@ def _signed_request(body=PLAIN_XML, token="tok"):
     sig = hashlib.sha1("".join(sorted([token, timestamp, nonce])).encode()).hexdigest()
 
     class _Request:
-        query_params = {"signature": sig, "timestamp": timestamp, "nonce": nonce}
+        query_params: ClassVar[dict] = {"signature": sig, "timestamp": timestamp, "nonce": nonce}
 
         async def body(self):
             return body
@@ -79,7 +80,7 @@ async def test_bad_signature_returns_success_with_warning(caplog):
     handler = a._make_message_handler("default")
 
     class _BadRequest:
-        query_params = {"signature": "wrong", "timestamp": "1", "nonce": "n"}
+        query_params: ClassVar[dict] = {"signature": "wrong", "timestamp": "1", "nonce": "n"}
 
         async def body(self):
             return PLAIN_XML
