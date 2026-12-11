@@ -191,6 +191,8 @@ class WechatMpAdapter(BaseAdapter):
     通过客服消息接口主动发送消息。
     """
 
+    min_sdk_version = "2.7.1"
+
     AccountConfigClass = WechatMpAccountConfig
 
     class Send(BaseAdapter.Send):
