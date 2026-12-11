@@ -32,7 +32,7 @@ _PASSIVE_REPLY_TIMEOUT = 4.5
 # 被动回复文本最大长度（微信限制约 2048 字以内稳妥）
 _PASSIVE_TEXT_MAX_LEN = 2000
 
-from .Converter import WechatMpConverter
+from .Converter import WechatMpConverter  # noqa: E402
 
 # 微信 API 基地址
 MP_API_BASE = "https://api.weixin.qq.com/cgi-bin"
