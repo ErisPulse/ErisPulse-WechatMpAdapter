@@ -17,7 +17,7 @@ from ErisPulse.Core.Bases.adapter import BaseAdapter
 from ErisPulse.Core.Bases import BotAccountConfig
 from ErisPulse.Core.Event import register_event_mixin, unregister_platform_event_methods
 
-__version__ = "4.3.2"
+__version__ = "4.3.3"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
@@ -35,6 +35,21 @@ from .Converter import WechatMpConverter
 
 # 微信 API 基地址
 MP_API_BASE = "https://api.weixin.qq.com/cgi-bin"
+
+# OneBot12 标准动作名：公众号 API 无对应资源登记/分片接口（调用时返回 retcode=10002）
+UNSUPPORTED_STANDARD_ACTIONS = frozenset(
+    {
+        "upload_file",
+        "get_file",
+        "upload_file_fragmented",
+        "upload_file_fragmented_prepare",
+        "upload_file_fragmented_transfer",
+        "upload_file_fragmented_finish",
+        "get_file_fragmented",
+        "get_file_fragmented_prepare",
+        "get_file_fragmented_transfer",
+    }
+)
 
 # bytes 上传时按 media_type 兜底的默认文件名
 _MP_DEFAULT_UPLOAD_NAMES = {"image": "image.jpeg", "voice": "voice.mp3", "video": "video.mp4"}
@@ -739,14 +754,28 @@ class WechatMpAdapter(BaseAdapter):
     ):
         """调用微信 API，自动附加 access_token
 
-        :param endpoint: API 端点（如 message/custom/send）
+        不支持的标准动作返回 retcode=10002；公众号 API 真实失败透传
+        retcode=34100（原始 errcode/errmsg 保留在 mp_raw）。
+
+        :param endpoint: API 端点（如 message/custom/send）或标准动作名
         :param _account_id: 账户名
         :param params: API 参数（不含 access_token）
+        :return: 标准响应字典（status / retcode / data / message_id / message）
+        :raises ValueError: 无可用账户时由账户解析抛出
         """
-                # 标准字段 account_id 与旧名 _account_id 双兼容（ApiDSL.Using 传标准名）
+        # 标准字段 account_id 与旧名 _account_id 双兼容（ApiDSL.Using 传标准名）
         account_id = params.pop("account_id", None) or _account_id
         account_name, account = self._resolve_account(account_id)
         echo = params.pop("echo", None)
+
+        if endpoint in UNSUPPORTED_STANDARD_ACTIONS:
+            error_resp = self.make_error(
+                retcode=10002,
+                message=f"微信公众号适配器不支持的标准动作: {endpoint}",
+            )
+            if echo:
+                error_resp["echo"] = echo
+            return error_resp
 
         # 非认证号：检查是否在被动回复上下文中
         if not account.verified and endpoint in (

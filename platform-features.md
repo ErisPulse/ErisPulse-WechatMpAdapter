@@ -33,6 +33,7 @@
 | 0 | 成功 | — |
 | 34100 | 平台失败 | 微信 API 返回 errcode != 0；**原始 errcode 保留在 `mp_raw`**。token 获取失败同属此码 |
 | 10003 | 参数错误 / 未认证 | 未认证账户（`verified=false`）在非被动回复上下文调用客服消息 |
+| 10002 | 不支持的动作 | `upload_file` / `get_file` / `upload_file_fragmented` / `get_file_fragmented`（含阶段方法）；公众号 API 无对应资源登记与分片接口，框架回退 `sdk.file` 本地后端 |
 
 ### 账户与多账户
 
