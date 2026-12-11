@@ -17,7 +17,7 @@ from ErisPulse.Core.Bases.adapter import BaseAdapter
 from ErisPulse.Core.Bases import BotAccountConfig
 from ErisPulse.Core.Event import register_event_mixin, unregister_platform_event_methods
 
-__version__ = "4.3.4"
+__version__ = "4.3.5"
 
 # 软依赖的框架最低版本（运行时检测，仅提示不强制）
 MIN_FRAMEWORK_VERSION = (2, 7, 1)
@@ -123,7 +123,8 @@ class WechatMpAccountConfig(BotAccountConfig):
     token: str = field(
         default="",
         metadata={
-            "description": "回调验证Token（公众号后台设置的Token）",
+            "description": "回调验证Token（公众号后台设置的Token，必填，留空拒绝启动）",
+            "required": True,
             "secret": True,
             "ui": {"widget": "password", "group": "callback", "order": 3},
         },
@@ -1316,7 +1317,7 @@ class WechatMpAdapter(BaseAdapter):
             nonce = request.query_params.get("nonce", "")
             echostr = request.query_params.get("echostr", "")
 
-            if self._verify_signature(account.token, timestamp, nonce, signature):
+            if account.token and self._verify_signature(account.token, timestamp, nonce, signature):
                 self.logger.info(f"账户 {account_name} 接入验证成功")
                 try:
                     from fastapi.responses import PlainTextResponse
@@ -1377,8 +1378,8 @@ class WechatMpAdapter(BaseAdapter):
                     )
                     return "success"
             else:
-                # 明文模式：验证 signature
-                if account.token and not self._verify_signature(
+                # 明文模式：验证 signature（token 必填，空 token 在 start() 拒绝启动，运行期同样拒绝）
+                if not account.token or not self._verify_signature(
                     account.token, timestamp, nonce, signature
                 ):
                     self.logger.warning(
@@ -1567,6 +1568,19 @@ class WechatMpAdapter(BaseAdapter):
     # ==================== 生命周期 ====================
 
     async def start(self):
+        """启动适配器：校验账户配置并注册回调路由
+
+        :raises ValueError: 任一启用账户 token 为空（配置项
+            ``WechatMpAdapter.accounts.<name>.token``）时拒绝启动
+        """
+        for account_name, account in self.enabled_accounts.items():
+            if not account.token:
+                raise ValueError(
+                    f"账户 {account_name} 未配置回调验证 Token"
+                    f"（WechatMpAdapter.accounts.{account_name}.token），"
+                    f"拒绝启动；请设置非空 token"
+                )
+
         self._running = True
 
         await self.register_routes()

@@ -74,6 +74,8 @@ callback_path = "/mp/shop"
 enable = true
 ```
 
+> `token` 为必填项：启用账户留空时适配器拒绝启动（ValueError）。
+
 ### 2. 公众号后台配置
 
 1. 登录微信公众平台 → 「设置与开发」→「基本配置」

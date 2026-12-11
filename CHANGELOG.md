@@ -4,6 +4,16 @@
 
 ---
 
+## [4.3.5] - 2026/12/11
+
+### 变更
+
+- 回调验证 `token` 改为必填：启用账户留空时 `start()` 抛出 `ValueError`（指明 `WechatMpAdapter.accounts.<name>.token`），不再静默跳过明文模式签名校验；运行期空 token 的明文消息与 GET 接入验证同样拒绝。
+
+### 迁移说明
+
+- 旧配置中 `token` 留空的账户升级后将拒绝启动：请在 `config.toml` 的 `[WechatMpAdapter.accounts.<name>]` 下设置与公众号后台一致的非空 `token`（首次运行自动生成的默认账户模板 `token = ""` 也需显式填写）。
+
 ## [4.3.4] - 2026/12/11
 
 ### 变更

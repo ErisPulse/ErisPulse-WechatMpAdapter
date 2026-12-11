@@ -171,7 +171,7 @@ enable = true
 |------|------|------|
 | `appid` | 是 | 公众号 AppID |
 | `appsecret` | 是 | 公众号 AppSecret（secret） |
-| `token` | 否 | 回调验证 Token（建议填写以启用签名验证） |
+| `token` | 是 | 回调验证 Token（必填，留空的启用账户拒绝启动） |
 | `encoding_aes_key` | 否 | 消息加解密密钥（43位，安全模式必需） |
 | `callback_path` | 否 | 回调路径模板，默认 `/mp/{account}`，`{account}` 会被账户名替换 |
 | `verified` | 否 | 是否为**认证服务号**，默认 `true`（见下方说明） |
