@@ -1,4 +1,4 @@
-[English](README.en.md) | 简体中文 | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [Русский](README.ru.md)
+[English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [Русский](README.ru.md)
 
 <div align="center">
 
@@ -6,11 +6,9 @@
 
 # ErisPulse-WechatMpAdapter
 
-**ErisPulse 微信公众号适配器 — Webhook 回调 + 客服 / 模板消息**
+**ErisPulse adapter for WeChat Official Accounts — webhook callback + customer service / template messages**
 
 <p>
-  <a href="https://pypi.org/project/ErisPulse-WechatMpAdapter/"><img src="https://img.shields.io/pypi/v/ErisPulse-WechatMpAdapter?style=for-the-badge&logo=pypi&logoColor=white" alt="PyPI"></a>
-  <a href="https://pypi.org/project/ErisPulse-WechatMpAdapter/"><img src="https://img.shields.io/badge/Python-3.10+-FFD43B?style=for-the-badge&logo=python&logoColor=blue" alt="Python"></a>
   <a href="https://github.com/ErisPulse/ErisPulse/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License"></a>
   <img src="https://raw.githubusercontent.com/ErisPulse/.github/main/assets/badges/adapter.svg" alt="ErisPulse">
 </p>
@@ -19,44 +17,44 @@
 
 ---
 
-## 特性
+## Features
 
-- **多账户支持**：每个账户对应一个公众号，独立配置与回调路径
-- **消息加解密**：自动处理明文/兼容/安全三种模式，支持 AES-256-CBC 解密
-- **签名验证**：GET 接入验证与 POST 消息回调均校验签名
-- **access_token 管理**：自动获取、缓存并提前 5 分钟刷新
-- **完整消息类型**：文本、图片、语音、视频、图文、音乐、模板、菜单消息
-- **OneBot12 标准**：严格遵循事件转换规范，平台扩展字段统一使用 `mp_` 前缀
+- **Multi-account support**: each account maps to one Official Account, with independent configuration and callback path
+- **Message encryption/decryption**: automatically handles plaintext / compatible / secure modes, with AES-256-CBC decryption
+- **Signature verification**: both the GET access verification and POST message callbacks verify signatures
+- **access_token management**: obtained and cached automatically, refreshed 5 minutes before expiry
+- **Complete message types**: text, image, voice, video, news, music, template, menu messages
+- **OneBot12 standard**: strictly follows the event conversion specification; platform extension fields uniformly use the `mp_` prefix
 
-## 安装
+## Installation
 
 ```bash
 epsdk install
 
-# 选择安装适配器
-# 安装 WechatMp
+# Choose to install an adapter
+# Install WechatMp
 ```
 
-依赖：`cryptography`（用于消息加解密）。
+Dependency: `cryptography` (for message encryption/decryption).
 
-## 快速开始
+## Quick start
 
-### 1. 配置
+### 1. Configuration
 
-在 ErisPulse 的 `config.toml` 中添加公众号账户配置：
+Add the Official Account configuration to ErisPulse's `config.toml`:
 
 ```toml
 [WechatMpAdapter.accounts.default]
 appid = "wx1234567890abcdef"
 appsecret = "your_app_secret_here"
-token = "your_callback_token"              # 公众号后台「基本配置」中的Token
-encoding_aes_key = ""                      # 明文模式留空；安全模式需填写43位密钥
-callback_path = "/mp/default"              # 回调路径
-verified = true                              # 是否为认证服务号（影响消息发送策略）
+token = "your_callback_token"              # Token from "Basic Configuration" in the Official Account console
+encoding_aes_key = ""                      # Empty for plaintext mode; secure mode requires the 43-char key
+callback_path = "/mp/default"              # Callback path
+verified = true                              # Whether this is a verified service account (affects send strategy)
 enable = true
 ```
 
-多账户配置：
+Multi-account configuration:
 
 ```toml
 [WechatMpAdapter.accounts.main]
@@ -74,31 +72,31 @@ callback_path = "/mp/shop"
 enable = true
 ```
 
-> `token` 为必填项：启用账户留空时适配器拒绝启动（ValueError）。
+> `token` is required: an enabled account with an empty token refuses startup (ValueError).
 
-### 2. 公众号后台配置
+### 2. Official Account console configuration
 
-1. 登录微信公众平台 → 「设置与开发」→「基本配置」
-2. 填写 **服务器配置**：
-   - **URL**：`http://你的服务器地址:端口/<callback_path>`（例如 `/mp/default`）
-   - **Token**：与配置中的 `token` 一致
-   - **EncodingAESKey**：安全模式必填，与配置中的 `encoding_aes_key` 一致
-   - **消息加解密方式**：明文 / 兼容 / 安全（适配器自动适配）
+1. Log in to the WeChat Official Accounts platform → "Settings & Development" → "Basic Configuration"
+2. Fill in the **server configuration**:
+   - **URL**: `http://your server address:port/<callback_path>` (e.g. `/mp/default`)
+   - **Token**: must match `token` in the configuration
+   - **EncodingAESKey**: required in secure mode; must match `encoding_aes_key` in the configuration
+   - **Message encryption mode**: plaintext / compatible / secure (the adapter adapts automatically)
 
-### 3. 处理消息
+### 3. Handling messages
 
 ```python
 from ErisPulse.Core import adapter
 
 @adapter.on("message", platform="mp")
 async def on_message(event):
-    openid = event.get_openid()          # 发送者 OpenID
+    openid = event.get_openid()          # Sender OpenID
     msg_type = event.get_msg_type()      # text/image/voice/...
-    content = event.get_content()        # 纯文本内容
+    content = event.get_content()        # Plain text content
 
-    if msg_type == "text" and content == "你好":
+    if msg_type == "text" and content == "Hello":
         await event.reply(
-            event.send.Text("你好，欢迎使用公众号！")
+            event.send.Text("Hello, welcome to the Official Account!")
         )
 
 @adapter.on("notice", platform="mp")
@@ -106,123 +104,123 @@ async def on_notice(event):
     mp_event = event.get_event()
     if mp_event == "subscribe":
         openid = event.get_openid()
-        await event.send.Text("感谢关注！")
+        await event.send.Text("Thanks for following!")
 ```
 
-## 发送消息
+## Sending messages
 
 ```python
-# 获取发送句柄（target_id = 用户 OpenID）
+# Get a send handle (target_id = user OpenID)
 send = adapter.get_send(platform="mp", detail_type="private",
                         target_id="oABC123...", account_id="default")
 
-# 文本
+# Text
 await send.Text("Hello World").send()
 
-# 图片（URL / 本地路径 / bytes）
+# Image (URL / local path / bytes)
 await send.Image("https://example.com/photo.jpg").send()
 
-# 图文消息
+# News message
 await send.News([
-    {"title": "标题", "description": "描述",
+    {"title": "Title", "description": "Description",
      "url": "https://example.com", "picurl": "https://example.com/pic.jpg"},
 ]).send()
 
-# 音乐
+# Music
 await send.Music(url="https://example.com/song.mp3",
-                 title="歌曲", description="歌手").send()
+                 title="Song", description="Artist").send()
 
-# 模板消息
+# Template message
 await send.Template(
     template_id="TEMPLATE_ID",
-    data={"first": {"value": "通知"}, "keyword1": {"value": "内容"}},
+    data={"first": {"value": "Notice"}, "keyword1": {"value": "Content"}},
     url="https://example.com",
 ).send()
 
-# 菜单消息
+# Menu message
 await send.Menu(
-    head_content="请选择：",
-    list_=[{"id": "opt1", "content": "选项一"},
-           {"id": "opt2", "content": "选项二"}],
+    head_content="Please choose:",
+    list_=[{"id": "opt1", "content": "Option 1"},
+           {"id": "opt2", "content": "Option 2"}],
     tail_content="",
 ).send()
 ```
 
-> **注意**：客服消息只能在用户与公众号交互后 48 小时内发送。超出时限请使用模板消息。
+> **Note**: customer service messages can only be sent within 48 hours after the user interacts with the Official Account. Beyond that window, use template messages.
 
-## 重要限制
+## Important Limitations
 
-### 1. 认证服务号 vs 未认证号
+### 1. Verified service account vs unverified account
 
-微信公众号的消息发送能力取决于**是否认证服务号**，在账户配置中通过 `verified` 字段控制：
+The sending capabilities of a WeChat Official Account depend on **whether it is a verified service account**, controlled by the `verified` field in the account configuration:
 
-| 能力 | 认证服务号 (`verified=true`) | 未认证号 (`verified=false`) |
+| Capability | Verified service account (`verified=true`) | Unverified account (`verified=false`) |
 |------|---------------------------|---------------------------|
-| 被动回复（回调中直接响应） | ✅ | ✅ |
-| 客服消息主动推送 (`message/custom/send`) | ✅ | ❌ 接口无权限 |
-| 模板消息 (`message/template/send`) | ✅ | ❌ 接口无权限 |
-| 单次回调可发送消息数 | 仅 1 条 | 仅 1 条 |
+| Passive reply (respond directly in the callback) | ✅ | ✅ |
+| Proactive customer service push (`message/custom/send`) | ✅ | ❌ API not authorized |
+| Template message (`message/template/send`) | ✅ | ❌ API not authorized |
+| Messages sendable per callback | Only 1 | Only 1 |
 
-**未认证号只能使用被动回复**，即每次用户发消息时，适配器在 5 秒内返回一条 XML 响应。模块中的 `event.reply()` 会被自动拦截为被动回复，超出时长的回复将被丢弃。
+**Unverified accounts can only use passive replies**: each time a user sends a message, the adapter returns one XML response within 5 seconds. `event.reply()` in modules is automatically intercepted as a passive reply; replies beyond the time limit are discarded.
 
-> 提示：如果你的公众号未认证，在微信公众平台看到的 `errcode: 48001 api unauthorized` 报错是正常的——该接口未开
+> Tip: if your Official Account is unverified, seeing `errcode: 48001 api unauthorized` on the WeChat platform is expected — that API is not enabled for the account.
 
-### 2. 被动回复文本长度
+### 2. Passive reply text length
 
-微信对被动回复 XML 中 `Content` 字段的限制：
+WeChat's limit on the `Content` field in passive reply XML:
 
-| 内容类型 | 限制 |
+| Content type | Limit |
 |---------|------|
-| 纯英文/数字/符号 | ~2048 字符 |
-| 中文字符（UTF-8 每字 3 字节） | ~682 字 |
-| 中英混合 | 折中计算 |
+| Pure English/digits/symbols | ~2048 characters |
+| Chinese characters (3 bytes per char in UTF-8) | ~682 characters |
+| Mixed Chinese/English | Proportional calculation |
 
-超过长度时适配器会自动截断并追加 `...（内容已截断）` 提示。
+When the length is exceeded, the adapter truncates automatically and appends the literal notice `...（内容已截断）` (content truncated).
 
-### 3. 回复时效性
+### 3. Reply timeliness
 
-被动回复（所有公众号）
-- 微信要求 **5 秒内**返回 XML 响应
-- 超时后微信会重试 3 次
-- 适配器默认超时设为 4.5 秒，超时后回复丢弃
+Passive replies (all Official Accounts)
+- WeChat requires the XML response **within 5 seconds**
+- After a timeout, WeChat retries 3 times
+- The adapter's default timeout is 4.5 seconds; replies after the timeout are discarded
 
-客服消息（仅认证服务号）
-- 用户发送消息后 **48 小时内**可主动推送
-- 超出时限需使用模板消息
-- 受微信频率限制控制
+Customer service messages (verified service accounts only)
+- Proactive push is allowed **within 48 hours** after the user sends a message
+- Beyond that window, template messages are required
+- Subject to WeChat rate limits
 
-### 4. 消息加解密
+### 4. Message encryption/decryption
 
-适配器支持三种微信加密模式，通过 `encoding_aes_key` 配置：
+The adapter supports three WeChat encryption modes, configured via `encoding_aes_key`:
 
-| 模式 | `encoding_aes_key` | 说明 |
+| Mode | `encoding_aes_key` | Description |
 |------|-------------------|------|
-| 明文模式 | 留空 | 消息体明文传输，无需加解密依赖 |
-| 兼容模式 | 填写 43 位密钥 | 明文 + 密文同时发送（适配器优先使用明文） |
-| 安全模式 | 填写 43 位密钥 | 仅密文传输，需 `cryptography` 库 |
+| Plaintext mode | Empty | Message body transmitted in plaintext; no encryption dependency needed |
+| Compatible mode | 43-char key | Plaintext + ciphertext sent together (the adapter prefers plaintext) |
+| Secure mode | 43-char key | Ciphertext only; requires the `cryptography` library |
 
-## 消息段类型映射
+## Message Segment Type Mapping
 
-| OneBot12 消息段 | 微信消息类型 |
+| OneBot12 segment | WeChat message type |
 |----------------|------------|
-| `text` | 文本 / 链接（转文本） |
-| `image` | 图片（自动上传 media_id） |
-| `voice` | 语音（自动上传 media_id） |
-| `video` | 视频/小视频（自动上传 media_id） |
-| `news` | 图文消息 |
-| `music` | 音乐消息 |
-| `template` | 模板消息 |
-| `mp_menu` | 菜单消息 |
+| `text` | Text / link (converted to text) |
+| `image` | Image (media_id uploaded automatically) |
+| `voice` | Voice (media_id uploaded automatically) |
+| `video` | Video / short video (media_id uploaded automatically) |
+| `news` | News message |
+| `music` | Music message |
+| `template` | Template message |
+| `mp_menu` | Menu message |
 
-## 事件类型
+## Event Types
 
-所有事件 `platform` 为 `mp`，`detail_type` 统一为 `private`。
+All events have `platform` = `mp` and `detail_type` uniformly `private`.
 
-- **message**：用户消息（text/image/voice/video/shortvideo/location/link）
-- **notice**：事件通知（subscribe/unsubscribe/scan/location_report/menu_click/menu_view/template_send_finish 等）
+- **message**: user messages (text/image/voice/video/shortvideo/location/link)
+- **notice**: event notifications (subscribe/unsubscribe/scan/location_report/menu_click/menu_view/template_send_finish, etc.)
 
-详见 [platform-features.md](platform-features.md)。
+See [platform-features.en.md](platform-features.en.md) for details.
 
-## 许可证
+## License
 
 MIT License
