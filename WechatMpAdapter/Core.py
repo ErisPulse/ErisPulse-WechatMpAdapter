@@ -605,8 +605,8 @@ class WechatMpAdapter(BaseAdapter):
         if not data:
             old_config = config_mgr.getConfig("WechatMpAdapter")
             if old_config and "appid" in old_config:
-                self.logger.warning("检测到旧格式配置，建议迁移到新格式")
-                self.logger.warning(
+                self._get_logger().warning("检测到旧格式配置，建议迁移到新格式")
+                self._get_logger().warning(
                     "迁移方法：将现有配置移动到 WechatMpAdapter.accounts.default 下"
                 )
                 data = {
@@ -622,9 +622,9 @@ class WechatMpAdapter(BaseAdapter):
                         "enabled": True,
                     }
                 }
-                self.logger.warning("已临时加载旧配置为默认账户，请尽快迁移到新格式")
+                self._get_logger().warning("已临时加载旧配置为默认账户，请尽快迁移到新格式")
             else:
-                self.logger.info("未找到配置文件，创建默认账户配置")
+                self._get_logger().info("未找到配置文件，创建默认账户配置")
                 data = {
                     "default": {
                         "appid": "",
@@ -639,7 +639,7 @@ class WechatMpAdapter(BaseAdapter):
                 try:
                     config_mgr.setConfig(key, data)
                 except Exception as e:
-                    self.logger.error(f"保存默认账户配置失败: {str(e)}")
+                    self._get_logger().error(f"保存默认账户配置失败: {str(e)}")
 
         accounts = {}
         for name, account_data in data.items():
@@ -647,7 +647,7 @@ class WechatMpAdapter(BaseAdapter):
                 continue
 
             if "appid" not in account_data or not account_data["appid"]:
-                self.logger.error(f"账户 {name} 缺少appid配置，已跳过")
+                self._get_logger().error(f"账户 {name} 缺少appid配置，已跳过")
                 continue
 
             instance = dict_to_dataclass(WechatMpAccountConfig, account_data)
@@ -659,7 +659,7 @@ class WechatMpAdapter(BaseAdapter):
 
             accounts[name] = instance
 
-        self.logger.info(f"微信公众号适配器初始化完成，共加载 {len(accounts)} 个账户")
+        self._get_logger().info(f"微信公众号适配器初始化完成，共加载 {len(accounts)} 个账户")
         return accounts
 
     def _register_event_methods(self):
